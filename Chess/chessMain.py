@@ -5,7 +5,7 @@ from pathlib import Path
 pg.init()
 WIDTH = HEIGHT = 512
 DIMENSION = 8
-CELL_SIZE = WIDTH / DIMENSION
+CELL_SIZE = WIDTH // DIMENSION
 MAX_FPS = 15
 IMAGES = {}
 
@@ -13,7 +13,7 @@ IMAGES = {}
 We use this function, to map each piece to its corresponding image.
 """
 def loadImages():
-    pieces = ["wp", "wR", "wK", "wB", "wQ", "wK", "bp", "bR", "bK", "bB", "bQ", "bK"]
+    pieces = ["wp", "wR", "wN", "wB", "wQ", "wK", "bp", "bR", "bN", "bB", "bQ", "bK"]
     for piece in pieces:
         IMAGES[piece] = pg.transform.scale(
     pg.image.load(str(Path(__file__).parent / "images" / f"{piece}.png")),
@@ -55,14 +55,35 @@ def main():
     gs = chessEngine.GameState()
     loadImages()
     running = True
+    sqSeleceted = () # stores the (x,y) of the LAST square selected
+    playerClicks = []
     while running:
         for e in pg.event.get():
             if e.type == pg.QUIT:
                 running = False
+            elif e.type == pg.MOUSEBUTTONDOWN:
+                location = pg.mouse.get_pos() # the (x,y) of the mouse
+                row = location[1]//CELL_SIZE
+                col = location[0]//CELL_SIZE
+                if sqSeleceted == (row, col): # unselct the piece
+                    sqSeleceted = ()
+                    playerClicks = []
+                else:
+                    sqSeleceted = (row, col)
+                    playerClicks.append(sqSeleceted)
+                if len(playerClicks) == 2: # we need to make a move
+                    # upadte the board
+                    # deraw the two clicked cells
+                    print(playerClicks)
+                    move = chessEngine.Move(playerClicks[0], playerClicks[1], gs.board)
+                    print(move.getChessNotation)
+                    gs.makeMove(move)
+                    sqSeleceted = ()
+                    playerClicks = []
+
         drawGameState(screen, gs)
         clock.tick(MAX_FPS)
         pg.display.flip()
-    print(gs.board)
 
 if __name__ == "__main__":
     main()
