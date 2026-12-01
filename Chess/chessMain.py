@@ -1,0 +1,68 @@
+import pygame as pg
+from Chess import chessEngine
+from pathlib import Path
+
+pg.init()
+WIDTH = HEIGHT = 512
+DIMENSION = 8
+CELL_SIZE = WIDTH / DIMENSION
+MAX_FPS = 15
+IMAGES = {}
+
+"""
+We use this function, to map each piece to its corresponding image.
+"""
+def loadImages():
+    pieces = ["wp", "wR", "wK", "wB", "wQ", "wK", "bp", "bR", "bK", "bB", "bQ", "bK"]
+    for piece in pieces:
+        IMAGES[piece] = pg.transform.scale(
+    pg.image.load(str(Path(__file__).parent / "images" / f"{piece}.png")),
+    (int(CELL_SIZE), int(CELL_SIZE))
+)
+
+def drawGameState(screen, gs):
+    drawBoard(screen)
+    drawPieces(screen, gs.board)
+
+"""
+I think the funtion will be called after every turn, based on the position of the piece it should update the position
+of image on the screen.
+"""
+def  drawPieces(screen, board):
+    for r in range(DIMENSION):
+        for c in range(DIMENSION):
+            piece = board[r][c]
+            if piece != "--":
+                # Draw this piece's image at its position on the board.
+                screen.blit(IMAGES[piece], pg.Rect(c*CELL_SIZE, r*CELL_SIZE, CELL_SIZE, CELL_SIZE))
+
+"""
+I think this function should only be called once, to draw the board, once drawn we should ideally resue this.
+"""
+def drawBoard(screen):
+    colors = [pg.Color("White"), pg.Color("light Green")]
+    for r in range(DIMENSION):
+        for c in range(DIMENSION):
+            color =  colors[(r+c) % 2 == 0]
+            pg.draw.rect(screen, color, pg.Rect(c*CELL_SIZE, r*CELL_SIZE, CELL_SIZE, CELL_SIZE))
+
+
+
+def main():
+    screen = pg.display.set_mode((WIDTH, HEIGHT))
+    clock = pg.time.Clock()
+    screen.fill(pg.Color("white"))
+    gs = chessEngine.GameState()
+    loadImages()
+    running = True
+    while running:
+        for e in pg.event.get():
+            if e.type == pg.QUIT:
+                running = False
+        drawGameState(screen, gs)
+        clock.tick(MAX_FPS)
+        pg.display.flip()
+    print(gs.board)
+
+if __name__ == "__main__":
+    main()
