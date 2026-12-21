@@ -53,6 +53,8 @@ def main():
     clock = pg.time.Clock()
     screen.fill(pg.Color("white"))
     gs = chessEngine.GameState()
+    validMoves = gs.getValidMoves()
+    moveMade = False
     loadImages()
     running = True
     sqSeleceted = () # stores the (x,y) of the LAST square selected
@@ -61,6 +63,7 @@ def main():
         for e in pg.event.get():
             if e.type == pg.QUIT:
                 running = False
+            # mouse handlers
             elif e.type == pg.MOUSEBUTTONDOWN:
                 location = pg.mouse.get_pos() # the (x,y) of the mouse
                 row = location[1]//CELL_SIZE
@@ -74,12 +77,22 @@ def main():
                 if len(playerClicks) == 2: # we need to make a move
                     # upadte the board
                     # deraw the two clicked cells
-                    print(playerClicks)
                     move = chessEngine.Move(playerClicks[0], playerClicks[1], gs.board)
-                    print(move.getChessNotation)
-                    gs.makeMove(move)
+                    if move in validMoves:
+                        print(move.getChessNotation)
+                        gs.makeMove(move)
+                        moveMade = True
+
                     sqSeleceted = ()
                     playerClicks = []
+            # key ahndlers
+            elif e.type == pg.KEYDOWN:
+                if e.key == pg.K_z: 
+                    gs.undoMove()
+                    moveMade = True
+                    
+        if moveMade:
+            validMoves = gs.getValidMoves()
 
         drawGameState(screen, gs)
         clock.tick(MAX_FPS)
