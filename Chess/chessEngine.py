@@ -11,6 +11,14 @@ class GameState:
             ["--", "--", "--", "--", "--", "--", "--", "--"],
             ["wp", "wp", "wp", "wp", "wp", "wp", "wp", "wp"],
             ["wR", "wN", "wB", "wQ", "wK", "wB", "wN", "wR"]]
+        self.moveFunction = {
+            'p' : self.getPawnMoves,
+            'R' : self.getRookMoves,
+            'N' : self.getKnightMoves,
+            'B' : self.getBishopMoves,
+            'Q' : self.getQueenMoves,
+            'K' : self.getKingMoves,
+        }
         self.whiteToMove = True
         self.moveLog = []
         self.whoToMove = {1 : "w", 0:  "b"}
@@ -34,7 +42,7 @@ class GameState:
     All moves considering checks
     """
     def getValidMoves(self):
-        return self.getAllPossibleMoves
+        return self.getAllPossibleMoves()
 
     """
     All possible moves
@@ -45,34 +53,112 @@ class GameState:
             for col in range(len(self.board[row])):
                 if self.board[row][col] != "--" and self.board[row][col][0] == self.whoToMove[self.whiteToMove]:
                     piece = self.board[row][col][1]
-                    if piece == "p":
-                        self.getPawnMoves(row, col, moves)
-                    elif piece == "R":
-                        self.getRookMoves(row, col, moves)
-                    elif piece == "N":
-                        self.getKnightMoves(row, col, moves)
-                    elif piece == "B":
-                        self.getBishopMoves(row, col, moves)
-                    elif piece == "Q":
-                        self.getQueenMoves(row, col, moves)
-                    elif piece == "K":
-                        self.getKingMoves(row, col, moves)
+                    self.moveFunction[piece](row, col, moves)
         return moves
     """
-    Gets all psssible moves for the selected piece
+    Gets all psssible moves for the selected piece = pawn
     """
     def getPawnMoves(self, r, c, moves):
-        pass
+        if self.whiteToMove:
+            if self.board[r-1][c] == "--": # the cell infront of pawn is empty
+                if r == 6 and self.board[r-2][c] == "--":
+                    moves.append(Move((r,c), (r-2,c), self.board))
+                moves.append(Move((r,c), (r-1,c), self.board))
+            if c-1 >= 0 and self.board[r-1][c-1][0] == "b":
+                moves.append(Move((r,c), (r-1, c-1), self.board))
+            if c+1 < len(self.board) and self.board[r-1][c+1][0] == "b":
+                            moves.append(Move((r,c), (r-1, c+1), self.board))
+        else:
+            if self.board[r+1][c] == "--": # black's turn to move and it moves Down
+                if r == 1 and self.board[r+2][c] == "--":
+                    moves.append(Move((r,c), (r+2, c), self.board))
+                moves.append(Move((r,c), (r+1, c), self.board))
+                if c-1 >= 0 and self.board[r+1][c-1][0] == "w":
+                    moves.append(Move((r,c), (r+1, c-1), self.board))
+                if c+1 < len(self.board) and self.board[r+1][c+1][0] == "w":
+                    moves.append(Move((r,c), (r+1, c+1), self.board))
+
+    ROOK_DIRECTIONS = ((-1, 0), (1, 0), (0, -1), (0, 1))  # up, down, left, right
     def getRookMoves(self, r, c, moves):
-        pass
+        ownColor = self.whoToMove[self.whiteToMove]
+
+        for dr, dc in self.ROOK_DIRECTIONS:
+            for dist in range(1, 8):
+                row, col = r + dr * dist, c + dc * dist
+
+                if not (0 <= row < 8 and 0 <= col < 8):
+                    break  # off the board
+
+                target = self.board[row][col]
+                if target != "--" and target[0] == ownColor:
+                    break  # blocked by own piece
+
+                moves.append(Move((r, c), (row, col), self.board))
+
+                if target != "--":
+                    break  # captured an enemy piece, can't go past it
+
+    KNIGHT_DIRECTIONS = ((-2, -1), (-2, 1), (-1, 2), (1, -2), (-1, -2), (1, 2), (2, 1), (2, -1))
     def getKnightMoves(self, r, c, moves):
-        pass
+        ownColor = self.whoToMove[self.whiteToMove]
+
+        for dr, dc in self.KNIGHT_DIRECTIONS:
+            row, col = r + dr, c + dc
+
+            if 0 <= row < 8 and 0 <= col < 8 and self.board[row][col][0] != ownColor:
+                moves.append(Move((r, c), (row, col), self.board))
+
+    BISHOP_DIRECTIONS = ((1,1), (-1,-1), (1,-1), (-1,1))
     def getBishopMoves(self, r, c, moves):
-        pass
+        ownColor = self.whoToMove[self.whiteToMove]
+
+        for dr, dc in self.BISHOP_DIRECTIONS:
+            for dist in range(1, 8):
+                row, col = r + dr*dist, c + dc*dist
+
+                if not (0 <= row < 8 and 0 <= col < 8):
+                    break  # off the board
+
+                target = self.board[row][col]
+                if target != "--" and target[0] == ownColor:
+                    break  # blocked by own piece
+                
+                moves.append(Move((r, c), (row, col), self.board))
+                
+                if target != "--":
+                    break  # captured an enemy piece, can't go past it
+
     def getQueenMoves(self, r, c, moves):
-        pass
+        ownColor = self.whoToMove[self.whiteToMove]
+
+        for dr, dc in self.ROOK_DIRECTIONS + self.BISHOP_DIRECTIONS:
+            for dist in range(1, 8):
+                row, col = r + dr * dist, c + dc * dist
+        
+                if not (0 <= row < 8 and 0 <= col < 8):
+                    break  # off the board
+    
+                target = self.board[row][col]
+                if target != "--" and target[0] == ownColor:
+                    break  # blocked by own piece
+        
+                moves.append(Move((r, c), (row, col), self.board))
+        
+                if target != "--":
+                    break  # captured an enemy piece, can't go past it
+
     def getKingMoves(self, r, c, moves):
-        pass
+        ownColor = self.whoToMove[self.whiteToMove]
+        for dr,dc in self.ROOK_DIRECTIONS:
+            row, col = r + dr, c + dc
+            if not (0 <= row < 8 and 0 <= col < 8):
+                continue
+            target = self.board[row][col]
+            if target != "--" and target[0] == ownColor:
+                continue  # blocked by own piece
+                    
+            moves.append(Move((r, c), (row, col), self.board))
+
     
 
 class Move():
