@@ -39,11 +39,12 @@ def main():
                     # deraw the two clicked cells
                     move = chessEngine.Move(playerClicks[0], playerClicks[1], gs.board)
                     if move in validMoves:
-                        print(move.getChessNotation)
                         gs.makeMove(move)
                         moveMade = True
                         sqSeleceted = ()
                         playerClicks = []
+                        if gs.inCheck():
+                            print("Check")
                     else:
                         playerClicks = [sqSeleceted]
             # key ahndlers
