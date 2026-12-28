@@ -56,7 +56,6 @@ class GameState:
             elif move.pieceMoved == "bK":
                 self.blackKingLocation = (move.endRow, move.endCol)
 
-
     def undoMove(self):
         """
         Take back the last move played.
@@ -108,18 +107,21 @@ class GameState:
                                 break
                     # if a move executed is not in the validSquares then remove it
                     for i in range(len(moves)-1, -1, -1):
-                        if moves[i].pieceMoved[1] != "K" and moves[i] not in validSquares: # If it is king move, then the check is already avoided
+                        if moves[i].pieceMoved[1] != "K" and (moves[i].endRow, moves[i].endCol) not in validSquares: # If it is king move, then the check is already avoided
                             moves.remove(moves[i])
             else: # double check the king must move
                 self.getKingMoves(kingRow, kingCol, moves)
 
         else: # else all moves expect pinned moves are possible
             moves = self.getAllPossibleMoves()
-
+        self.checkMate = self.staleMate = False
+        if len(moves) == 0:
+            if self.isInCheck:
+                self.checkMate = True
+            else:
+                self.staleMate = True
         return moves
         
-
-
     def helpFindRBQChecks(self, directions, case, kR, kC, enemyColor, ownColor, maxDist=7):
         """
         Find checks and pins against the king from one kind of attacker.
@@ -212,6 +214,7 @@ class GameState:
         #       - if we encounter a oppNonAttack or white piece then ignore it
 
         return checks, pins, isInCheck
+    
     def getValidMoves(self):
         """
         Generate all legal moves the slow way, and set checkmate/stalemate.
@@ -254,7 +257,6 @@ class GameState:
         else:
             return self.squareUnderAttack(self.blackKingLocation[0], self.blackKingLocation[1])
 
-
     def squareUnderAttack(self, r, c):
         """
         Tell whether the opponent attacks a square.
@@ -268,7 +270,7 @@ class GameState:
             if move.endRow == r and move.endCol == c:
                 return True
         return False
-        pass
+
     def getAllPossibleMoves(self):
         """
         Generate all moves for the side to move.
@@ -282,6 +284,7 @@ class GameState:
                     piece = self.board[row][col][1]
                     self.moveFunction[piece](row, col, moves)
         return moves
+    
     def getPawnMoves(self, r, c, moves):
         """
         Add the pawn's moves to moves.
@@ -305,7 +308,6 @@ class GameState:
         if (not piecePinned or pinDirection == (d, 1)) and c+1 < len(self.board) and self.board[r+d][c+1][0] == enemyColor:
             moves.append(Move((r,c), (r+d, c+1), self.board)) # capture right
 
-
     def getKnightMoves(self, r, c, moves):
         """
         Add the knight's moves to moves.
@@ -321,7 +323,6 @@ class GameState:
 
             if 0 <= row < 8 and 0 <= col < 8 and self.board[row][col][0] != ownColor and not piecePinned:
                 moves.append(Move((r, c), (row, col), self.board))
-
 
     def getMovesHelper(self, r, c, directions, moves):
         """

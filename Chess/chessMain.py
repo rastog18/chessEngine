@@ -3,16 +3,25 @@ from Chess import chessEngine
 from Chess import chessUI
 
 pg.init()
+pg.mixer.init()
+
 WIDTH, HEIGHT = chessUI.WINDOW_WIDTH, chessUI.WINDOW_HEIGHT
 DIMENSION = chessUI.DIMENSION
 CELL_SIZE = chessUI.CELL_SIZE
 MAX_FPS = 15
+moveSoundEffect = pg.mixer.Sound("Chess/sounds/move-self.mp3")
+checkSoundEffect = pg.mixer.Sound("Chess/sounds/move-check.mp3")
+startSoundEffect = pg.mixer.Sound("Chess/sounds/game-start.mp3")
+illegalSoundEffect = pg.mixer.Sound("Chess/sounds/illegal.mp3")
+
 def main():
     screen = pg.display.set_mode((WIDTH, HEIGHT))
+    startSoundEffect.play()
+
     clock = pg.time.Clock()
     screen.fill(pg.Color("white"))
     gs = chessEngine.GameState()
-    validMoves = gs.getValidMoves()
+    validMoves = gs.advancedGetValidMoves()
     moveMade = False
     chessUI.loadImages()
     running = True
@@ -39,13 +48,14 @@ def main():
                     # deraw the two clicked cells
                     move = chessEngine.Move(playerClicks[0], playerClicks[1], gs.board)
                     if move in validMoves:
+                        moveSoundEffect.play()
                         gs.makeMove(move)
                         moveMade = True
                         sqSeleceted = ()
                         playerClicks = []
-                        if gs.inCheck():
-                            print("Check")
                     else:
+                        illegalSoundEffect.set_volume(0.2)
+                        illegalSoundEffect.play()
                         playerClicks = [sqSeleceted]
             # key ahndlers
             elif e.type == pg.KEYDOWN:
@@ -53,8 +63,9 @@ def main():
                     gs.undoMove()
                     moveMade = True
 
+
         if moveMade:
-            validMoves = gs.getValidMoves()
+            validMoves = gs.advancedGetValidMoves()
 
         chessUI.drawGameState(screen, gs, validMoves, sqSeleceted)
         clock.tick(MAX_FPS)

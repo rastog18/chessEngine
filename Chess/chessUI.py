@@ -50,6 +50,7 @@ LAST_MOVE_COLOR = (255, 255, 50, 105)
 SELECTED_COLOR = (255, 255, 50, 140)
 HOVER_BORDER = (255, 255, 255, 150)
 MOVE_HINT_COLOR = (0, 0, 0, 40)
+CHECK_COLOR = (235, 50, 50, 170)         # red: king in check
 
 # ---------------------------------------------------------------- assets / themes
 ASSET_DIR = Path(__file__).parent
@@ -220,6 +221,9 @@ def drawHighlights(screen, gs, sqSelected, mousePos):
         last = gs.moveLog[-1]
         _fillSquare(overlay, last.startRow, last.startCol, LAST_MOVE_COLOR)
         _fillSquare(overlay, last.endRow, last.endCol, LAST_MOVE_COLOR)
+    if gs.isInCheck:  # set by gs.advancedGetValidMoves() for the side to move
+        kr, kc = gs.whiteKingLocation if gs.whiteToMove else gs.blackKingLocation
+        _fillSquare(overlay, kr, kc, CHECK_COLOR)
     if sqSelected:
         r, c = sqSelected
         if 0 <= r < DIMENSION and 0 <= c < DIMENSION:
@@ -412,6 +416,33 @@ def drawPanel(screen, gs, mousePos):
     _drawThemePickers(screen, mousePos)
 
 
+def drawEndGameText(screen, gs):
+    """
+    Show a "Checkmate" or "Stalemate" banner over the board when the game is over.
+    Params: screen - the window surface; gs - the GameState (reads checkMate / staleMate / whiteToMove).
+    How: dims the board with a translucent layer, then draws a centred title and a subtitle saying who won.
+    """
+    if not (gs.checkMate or gs.staleMate):
+        return
+    if gs.checkMate:
+        title = "Checkmate"
+        winner = "Black" if gs.whiteToMove else "White"   # the side to move is the one that got mated
+        subtitle = f"{winner} wins"
+    else:
+        title = "Stalemate"
+        subtitle = "Draw"
+
+    shade = pg.Surface(BOARD_RECT.size, pg.SRCALPHA)
+    shade.fill((0, 0, 0, 150))
+    screen.blit(shade, BOARD_RECT.topleft)
+
+    titleSurf = _font(56, bold=True).render(title, True, TEXT)
+    subSurf = _font(24).render(subtitle, True, TEXT_DIM)
+    cx, cy = BOARD_RECT.center
+    screen.blit(titleSurf, titleSurf.get_rect(center=(cx, cy - 20)))
+    screen.blit(subSurf, subSurf.get_rect(center=(cx, cy + 30)))
+
+
 # ---------------------------------------------------------------- main entry point
 def drawGameState(screen, gs, validMoves=(), sqSelected=()):
     mousePos = pg.mouse.get_pos()
@@ -423,6 +454,7 @@ def drawGameState(screen, gs, validMoves=(), sqSelected=()):
     drawMoveHints(screen, gs, validMoves, sqSelected)
     _drawPlayerBar(screen, gs, "w", BOTTOM_BAR_Y)
     drawPanel(screen, gs, mousePos)
+    drawEndGameText(screen, gs)
     _updateCursor(mousePos)
     if pg.display.get_caption()[0] != "Chess":
         pg.display.set_caption("Chess")
