@@ -5,6 +5,11 @@ class GameState:
     KING_DIRECTIONS = ((-1, 0), (1, 0), (0, -1), (0, 1), (1,1), (-1,1), (-1,-1),(1,-1))
 
     def __init__(self):
+        """
+        Set up the starting position and game state.
+        Params: none.
+        How: builds the 8x8 board, maps piece letters to move functions, and initialises turn, move log, king locations, pins and checks.
+        """
         # This is 8x8 chess board.
         # the chess pieces are represented by two letters the first represents the color the second the actual piece. "--" represents an empty cell.
         self.board = [
@@ -34,10 +39,13 @@ class GameState:
         self.pins = {}
         self.checks = [] 
         self.isInCheck = False
-    """
-    Takes the Move as a parameter, and executes, this does not work for castling, pawn promotion or en-passant
-    """
+
     def makeMove(self, move):
+        """
+        Play a move on the board (no castling, promotion or en passant yet).
+        Params: move - the Move to play.
+        How: if the piece belongs to the side to move, empties the start square, places the piece on the end square, logs the move, switches turn and updates the king location.
+        """
         if move.pieceMoved[0] == self.whoToMove[self.whiteToMove]:
             self.board[move.startRow][move.startCol] = "--"
             self.board[move.endRow][move.endCol] = move.pieceMoved
@@ -50,6 +58,11 @@ class GameState:
 
 
     def undoMove(self):
+        """
+        Take back the last move played.
+        Params: none.
+        How: pops the last move from moveLog, restores the moved and captured pieces, switches turn back and restores the king location.
+        """
         if len(self.moveLog) >= 1:
             move = self.moveLog.pop()
             self.board[move.endRow][move.endCol] = move.pieceCaptured
@@ -61,7 +74,13 @@ class GameState:
                 self.blackKingLocation = (move.startRow, move.startCol)
 
     def advancedGetValidMoves(self):
+        """
+        Generate all legal moves for the side to move, using pins and checks.
+        Params: none.
+        How: computes checks and pins once; if not in check returns all moves, if in single check keeps only king moves and moves that block or capture the checker, if in double check only king moves.
+        """
         self.checks, self.pins, self.isInCheck = self.checkForPinsAndChecks()
+        moves = []
         if self.whiteToMove:
             kingRow = self.whiteKingLocation[0]
             kingCol = self.whiteKingLocation[1]
@@ -72,9 +91,29 @@ class GameState:
         if self.isInCheck:
             if len(self.checks) == 1: # if only check is there then we can block it or move king or capture piece
                 moves = self.getAllPossibleMoves()
-                
+                for check in self.checks:
+                    checkRow = check[0]
+                    checkCol = check[1]
+                    checkPiece = self.board[checkRow][checkCol]
+                    validSquares = set() # where a piece can be moved since the king is in check
 
-        else:
+                    if checkPiece[1] == "N":
+                        # since a knight's check is unblocakbale, we either move the king or capture it
+                        validSquares = {(checkRow, checkCol)}
+                    else:
+                        for i in range(1, 8):
+                            validSquare = (kingRow + i*check[2], kingCol + i*check[3])
+                            validSquares.add(validSquare)
+                            if validSquare == (checkRow, checkCol):
+                                break
+                    # if a move executed is not in the validSquares then remove it
+                    for i in range(len(moves)-1, -1, -1):
+                        if moves[i].pieceMoved[1] != "K" and moves[i] not in validSquares: # If it is king move, then the check is already avoided
+                            moves.remove(moves[i])
+            else: # double check the king must move
+                self.getKingMoves(kingRow, kingCol, moves)
+
+        else: # else all moves expect pinned moves are possible
             moves = self.getAllPossibleMoves()
 
         return moves
@@ -82,6 +121,11 @@ class GameState:
 
 
     def helpFindRBQChecks(self, directions, case, kR, kC, enemyColor, ownColor, maxDist=7):
+        """
+        Find checks and pins against the king from one kind of attacker.
+        Params: directions - (dr, dc) steps to scan; case - attacker set (0 rook/queen, 1 bishop/queen, 2 pawn, 3 king, 4 knight); kR, kC - king square; enemyColor, ownColor - 'w'/'b'; maxDist - squares to scan per direction.
+        How: walks out from the king in each direction; an attacker with no own piece in between is a check, with exactly one own piece in between it pins that piece. Returns (checks, pins, isInCheck).
+        """
         checks, pins, isInCheck = [], {}, False
         oppAttackPiece = {
             0: {enemyColor+"R", enemyColor+"Q"},
@@ -118,6 +162,11 @@ class GameState:
         return checks, pins, isInCheck
 
     def checkForPinsAndChecks(self):
+        """
+        Find every check and pin against the king of the side to move.
+        Params: none.
+        How: calls helpFindRBQChecks for knights, rooks/queens, bishops/queens, pawns and the enemy king, and merges the results. Returns (checks, pins, isInCheck).
+        """
         kR, kC = self.whiteKingLocation if self.whiteToMove else self.blackKingLocation
         enemyColor = self.whoToMove[not self.whiteToMove]
         ownColor = self.whoToMove[self.whiteToMove]
@@ -163,10 +212,12 @@ class GameState:
         #       - if we encounter a oppNonAttack or white piece then ignore it
 
         return checks, pins, isInCheck
-    """
-    All moves considering checks
-    """
     def getValidMoves(self):
+        """
+        Generate all legal moves the slow way, and set checkmate/stalemate.
+        Params: none.
+        How: makes each possible move, removes it if it leaves the own king in check, then undoes it.
+        """
         # 1) generate all possible moves
         moves = self.getAllPossibleMoves()
 
@@ -192,10 +243,12 @@ class GameState:
             self.checkMate = False
         return moves
 
-    """
-    Determines if the urrent player is in check
-    """
     def inCheck(self):
+        """
+        Tell whether the side to move is in check.
+        Params: none.
+        How: asks squareUnderAttack about the current king's square.
+        """
         if self.whiteToMove:
             return self.squareUnderAttack(self.whiteKingLocation[0], self.whiteKingLocation[1])
         else:
@@ -203,6 +256,11 @@ class GameState:
 
 
     def squareUnderAttack(self, r, c):
+        """
+        Tell whether the opponent attacks a square.
+        Params: r, c - the square to test.
+        How: generates all the opponent's possible moves and checks whether any ends on (r, c).
+        """
         self.whiteToMove = not self.whiteToMove # switch to opponent's turn
         oppMoves = self.getAllPossibleMoves() # generate all possible moves for the opponent
         self.whiteToMove = not self.whiteToMove # switch back to your own turn
@@ -211,10 +269,12 @@ class GameState:
                 return True
         return False
         pass
-    """
-    All possible moves
-    """
     def getAllPossibleMoves(self):
+        """
+        Generate all moves for the side to move.
+        Params: none.
+        How: loops over the board and calls the move function for each piece of the side to move. Returns the list of moves.
+        """
         moves = []
         for row in range(len(self.board)):
             for col in range(len(self.board[row])):
@@ -222,10 +282,12 @@ class GameState:
                     piece = self.board[row][col][1]
                     self.moveFunction[piece](row, col, moves)
         return moves
-    """
-    Gets all psssible moves for the selected piece = pawn
-    """
     def getPawnMoves(self, r, c, moves):
+        """
+        Add the pawn's moves to moves.
+        Params: r, c - pawn square; moves - list to add to.
+        How: adds single/double pushes if unpinned or pinned vertically, and diagonal captures if unpinned or pinned along that diagonal.
+        """
         piecePinned = True if (r,c) in self.pins else False
         pinDirection = self.pins.get((r,c), ())
     
@@ -244,10 +306,12 @@ class GameState:
             moves.append(Move((r,c), (r+d, c+1), self.board)) # capture right
 
 
-    """
-    If the piece is pinned we can not move it at all
-    """
     def getKnightMoves(self, r, c, moves):
+        """
+        Add the knight's moves to moves.
+        Params: r, c - knight square; moves - list to add to.
+        How: tries all 8 knight jumps onto empty or enemy squares; a pinned knight gets no moves.
+        """
         piecePinned = True if (r,c) in self.pins else False
 
         ownColor = self.whoToMove[self.whiteToMove]
@@ -260,6 +324,11 @@ class GameState:
 
 
     def getMovesHelper(self, r, c, directions, moves):
+        """
+        Add sliding moves (rook, bishop or queen) to moves.
+        Params: r, c - piece square; directions - (dr, dc) steps to slide in; moves - list to add to.
+        How: slides in each direction until the edge, an own piece, or a captured enemy piece; a pinned piece only moves along its pin line.
+        """
         piecePinned = True if (r,c) in self.pins else False
         pinDirection = self.pins.get((r,c), ())
 
@@ -283,18 +352,35 @@ class GameState:
                     break  # captured an enemy piece, can't go past it
 
     def getRookMoves(self, r, c, moves):
+        """
+        Add the rook's moves to moves.
+        Params: r, c - rook square; moves - list to add to.
+        How: calls getMovesHelper with the 4 straight directions.
+        """
         self.getMovesHelper(r, c, self.ROOK_DIRECTIONS, moves)
     
     def getBishopMoves(self, r, c, moves):
+        """
+        Add the bishop's moves to moves.
+        Params: r, c - bishop square; moves - list to add to.
+        How: calls getMovesHelper with the 4 diagonal directions.
+        """
         self.getMovesHelper(r,c, self.BISHOP_DIRECTIONS, moves)
 
     def getQueenMoves(self, r, c, moves):
+        """
+        Add the queen's moves to moves.
+        Params: r, c - queen square; moves - list to add to.
+        How: calls getMovesHelper with all 8 directions.
+        """
         self.getMovesHelper(r,c, self.ROOK_DIRECTIONS + self.BISHOP_DIRECTIONS, moves)
 
-    """
-    For kings, we make a move then run checkForChecks if not valid then remove the move
-    """
     def getKingMoves(self, r, c, moves):
+        """
+        Add the king's legal moves to moves (no castling yet).
+        Params: r, c - king square; moves - list to add to.
+        How: collects the 8 one-step moves onto empty or enemy squares, plays each one, keeps it only if the king is not in check, then undoes it.
+        """
         temp = []
         ownColor = self.whoToMove[self.whiteToMove]
         for dr,dc in self.KING_DIRECTIONS:
@@ -328,11 +414,14 @@ class Move():
                 "e": 4, "f": 5, "g": 6, "h": 7}
     colsToFiles = {v: k for k, v in filesToCols.items()}
 
-    """
-    1) Should we not add pieceName in the moveID as well ?
-    2) BUG: when a pawn captures a new piece, undo doesn't get the pawn back
-    """
+    # TODO 1) Should we not add pieceName in the moveID as well ?
+    # TODO 2) BUG: when a pawn captures a new piece, undo doesn't get the pawn back
     def __init__(self, start_sq, end_sq, board):
+        """
+        Create a move from one square to another.
+        Params: start_sq, end_sq - (row, col) squares; board - current board.
+        How: stores the squares, the moved and captured pieces, and a unique moveID built from the four coordinates.
+        """
         self.startRow = start_sq[0]
         self.startCol = start_sq[1]
         self.endRow = end_sq[0]
@@ -342,13 +431,28 @@ class Move():
         self.moveID = self.startRow * 1000 + self.startCol * 100 + self.endRow * 10 + self.endCol
 
     def __eq__(self, other):
+        """
+        Compare two moves.
+        Params: other - the object to compare with.
+        How: two Moves are equal when their moveIDs match.
+        """
         if isinstance(other, Move):
             return other.moveID == self.moveID
         return False
     def getChessNotation(self):
+        """
+        Return the move in simple notation, e.g. 'e2e4'.
+        Params: none.
+        How: joins the rank-file names of the start and end squares.
+        """
         return self.getRankFile(self.startRow, self.startCol) + self.getRankFile(self.endRow, self.endCol)
     
     def getRankFile(self, r, c):
+        """
+        Convert a square to its chess name, e.g. (6, 4) -> 'e2'.
+        Params: r, c - the square.
+        How: looks up the file letter for the column and the rank number for the row.
+        """
         return self.colsToFiles[c] + self.rowsToRanks[r]
 
 
