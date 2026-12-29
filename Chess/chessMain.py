@@ -35,6 +35,13 @@ def main():
                 pass
             # mouse handlers
             elif e.type == pg.MOUSEBUTTONDOWN:
+                if gs.pawnPromotion:
+                    last = gs.moveLog[-1]
+                    choice = chessUI.getPromotionChoice(e.pos, last.pieceMoved[0], last.endCol)
+                    if choice:
+                        gs.promotePawn(last.endRow, last.endCol, last.pieceMoved[0] + choice)
+                        moveMade = True
+                    continue
                 location = pg.mouse.get_pos() # the (x,y) of the mouse
                 row, col = chessUI.getSquareUnderMouse(location)
                 if sqSeleceted == (row, col): # unselct the piece
@@ -48,7 +55,6 @@ def main():
                     # deraw the two clicked cells
                     move = chessEngine.Move(playerClicks[0], playerClicks[1], gs.board)
                     if move in validMoves:
-                        moveSoundEffect.play()
                         gs.makeMove(move)
                         moveMade = True
                         sqSeleceted = ()
@@ -63,11 +69,18 @@ def main():
                     gs.undoMove()
                     moveMade = True
 
-
         if moveMade:
             validMoves = gs.advancedGetValidMoves()
+            if gs.isInCheck:              
+                checkSoundEffect.play()
+            else:
+                moveSoundEffect.play()
+            moveMade = False
 
         chessUI.drawGameState(screen, gs, validMoves, sqSeleceted)
+        if gs.pawnPromotion: # draw the picker on top of the board, every frame until a piece is chosen
+            last = gs.moveLog[-1]
+            chessUI.drawPromotionPicker(screen, last.pieceMoved[0], last.endCol)
         clock.tick(MAX_FPS)
         pg.display.flip()
 

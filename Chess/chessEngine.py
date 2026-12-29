@@ -12,15 +12,24 @@ class GameState:
         """
         # This is 8x8 chess board.
         # the chess pieces are represented by two letters the first represents the color the second the actual piece. "--" represents an empty cell.
+        # self.board = [
+        #     ["bR", "bN", "bB", "bQ", "bK", "bB", "bN", "bR"],
+        #     ["bp", "bp", "bp", "bp", "bp", "bp", "bp", "bp"],
+        #     ["--", "--", "--", "--", "--", "--", "--", "--"],
+        #     ["--", "--", "--", "--", "--", "--", "--", "--"],
+        #     ["--", "--", "--", "--", "--", "--", "--", "--"],
+        #     ["--", "--", "--", "--", "--", "--", "--", "--"],
+        #     ["wp", "wp", "wp", "wp", "wp", "wp", "wp", "wp"],
+        #     ["wR", "wN", "wB", "wQ", "wK", "wB", "wN", "wR"]]
         self.board = [
-            ["bR", "bN", "bB", "bQ", "bK", "bB", "bN", "bR"],
-            ["bp", "bp", "bp", "bp", "bp", "bp", "bp", "bp"],
-            ["--", "--", "--", "--", "--", "--", "--", "--"],
-            ["--", "--", "--", "--", "--", "--", "--", "--"],
-            ["--", "--", "--", "--", "--", "--", "--", "--"],
-            ["--", "--", "--", "--", "--", "--", "--", "--"],
-            ["wp", "wp", "wp", "wp", "wp", "wp", "wp", "wp"],
-            ["wR", "wN", "wB", "wQ", "wK", "wB", "wN", "wR"]]
+                    ["bR", "bN", "bB", "--", "--", "bB", "bN", "bR"],
+                    ["bp", "bp", "bp", "wp", "bp", "bp", "bp", "bp"],
+                    ["--", "--", "--", "--", "--", "--", "--", "--"],
+                    ["--", "--", "--", "--", "--", "--", "--", "--"],
+                    ["bK", "--", "--", "--", "--", "--", "--", "--"],
+                    ["--", "--", "--", "--", "--", "--", "--", "--"],
+                    ["wp", "wp", "wp", "wp", "wp", "wp", "wp", "wp"],
+                    ["wR", "wN", "wB", "wQ", "wK", "wB", "wN", "wR"]]
         self.moveFunction = {
             'p' : self.getPawnMoves,
             'R' : self.getRookMoves,
@@ -32,13 +41,21 @@ class GameState:
         self.whiteToMove = True
         self.moveLog = []
         self.whoToMove = {1 : "w", 0:  "b"}
-        self.whiteKingLocation = (7,4)
-        self.blackKingLocation = (0,4)
+        # find the kings on the board, so test positions work without editing these by hand
+        # self.whiteKingLocation = (7,4)
+        # self.blackKingLocation = (0,4)
+        self.whiteKingLocation = next((r, c) for r in range(8) for c in range(8) if self.board[r][c] == "wK")
+        self.blackKingLocation = next((r, c) for r in range(8) for c in range(8) if self.board[r][c] == "bK")
         self.checkMate = False
         self.staleMate = False
         self.pins = {}
         self.checks = [] 
         self.isInCheck = False
+        self.pawnPromotion = False
+
+    def promotePawn(self, r, c, piece):
+        self.board[r][c] = piece
+        self.pawnPromotion = False
 
     def makeMove(self, move):
         """
@@ -55,7 +72,8 @@ class GameState:
                 self.whiteKingLocation = (move.endRow, move.endCol)
             elif move.pieceMoved == "bK":
                 self.blackKingLocation = (move.endRow, move.endCol)
-
+            if move.pieceMoved[1] == "p" and move.endRow in (0, 7):
+                self.pawnPromotion = True
     def undoMove(self):
         """
         Take back the last move played.
@@ -67,6 +85,8 @@ class GameState:
             self.board[move.endRow][move.endCol] = move.pieceCaptured
             self.board[move.startRow][move.startCol] = move.pieceMoved
             self.whiteToMove = not self.whiteToMove
+            if move.pieceMoved[1] == "p" and move.endRow in (0, 7):
+                self.pawnPromotion = False # the promoting pawn went back, so no promotion is pending
             if move.pieceMoved == "wK":
                 self.whiteKingLocation = (move.startRow, move.startCol)
             elif move.pieceMoved == "bK":

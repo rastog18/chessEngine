@@ -443,6 +443,57 @@ def drawEndGameText(screen, gs):
     screen.blit(subSurf, subSurf.get_rect(center=(cx, cy + 30)))
 
 
+PROMOTION_PIECES = ["Q", "N", "R", "B"]   # order shown in the picker, nearest the edge first
+
+
+def _promotionSquares(color, col):
+    """
+    List the board squares the promotion picker covers.
+    Params: color - 'w' or 'b' (the promoting side); col - the promotion file.
+    How: starts on the promotion square and runs 4 squares toward the centre (down for white, up for black).
+    """
+    if color == "w":
+        return [(r, col) for r in range(0, 4)]
+    return [(r, col) for r in range(7, 3, -1)]
+
+
+def drawPromotionPicker(screen, color, col):
+    """
+    Draw the pawn-promotion picker over the board.
+    Params: screen - the window surface; color - 'w' or 'b'; col - the column the pawn promotes on.
+    How: dims the board, then draws a white card of 4 squares (queen, knight, rook, bishop) dropping from the promotion square, with a hover highlight.
+    """
+    shade = pg.Surface(BOARD_RECT.size, pg.SRCALPHA)
+    shade.fill((0, 0, 0, 110))
+    screen.blit(shade, BOARD_RECT.topleft)
+
+    squares = _promotionSquares(color, col)
+    top = _squareRect(*min(squares))
+    card = pg.Rect(top.x, top.y, CELL_SIZE, CELL_SIZE * len(squares))
+    shadow = card.move(0, 4)
+    pg.draw.rect(screen, (20, 20, 20), shadow, border_radius=6)
+    pg.draw.rect(screen, (250, 250, 250), card, border_radius=6)
+
+    mousePos = pg.mouse.get_pos()
+    for (r, c), kind in zip(squares, PROMOTION_PIECES):
+        rect = _squareRect(r, c)
+        if rect.collidepoint(mousePos):
+            pg.draw.rect(screen, (225, 225, 225), rect.inflate(-6, -6), border_radius=6)
+        screen.blit(IMAGES[color + kind], rect)
+
+
+def getPromotionChoice(pos, color, col):
+    """
+    Work out which piece was clicked in the promotion picker.
+    Params: pos - mouse (x, y); color - 'w' or 'b'; col - the promotion column.
+    How: matches the click against the picker's 4 squares. Returns 'Q', 'N', 'R' or 'B', or None if the click missed the picker.
+    """
+    for (r, c), kind in zip(_promotionSquares(color, col), PROMOTION_PIECES):
+        if _squareRect(r, c).collidepoint(pos):
+            return kind
+    return None
+
+
 # ---------------------------------------------------------------- main entry point
 def drawGameState(screen, gs, validMoves=(), sqSelected=()):
     mousePos = pg.mouse.get_pos()
