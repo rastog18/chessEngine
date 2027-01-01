@@ -13,6 +13,7 @@ moveSoundEffect = pg.mixer.Sound("Chess/sounds/move-self.mp3")
 checkSoundEffect = pg.mixer.Sound("Chess/sounds/move-check.mp3")
 startSoundEffect = pg.mixer.Sound("Chess/sounds/game-start.mp3")
 illegalSoundEffect = pg.mixer.Sound("Chess/sounds/illegal.mp3")
+captureSoundEffect = pg.mixer.Sound("Chess/sounds/capture.mp3")
 
 def main():
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -23,6 +24,7 @@ def main():
     gs = chessEngine.GameState()
     validMoves = gs.advancedGetValidMoves()
     moveMade = False
+    pieceCaptured = False
     chessUI.loadImages()
     running = True
     sqSeleceted = () # stores the (x,y) of the LAST square selected
@@ -54,11 +56,14 @@ def main():
                     # upadte the board
                     # deraw the two clicked cells
                     move = chessEngine.Move(playerClicks[0], playerClicks[1], gs.board)
-                    if move in validMoves:
-                        gs.makeMove(move)
-                        moveMade = True
-                        sqSeleceted = ()
-                        playerClicks = []
+                    for validMove in validMoves:
+                        if move == validMove:
+                            gs.makeMove(validMove)
+                            moveMade = True
+                            pieceCaptured = False if validMove.pieceCaptured == "--" else True
+                            sqSeleceted = ()
+                            playerClicks = []
+                            break
                     else:
                         illegalSoundEffect.set_volume(0.2)
                         illegalSoundEffect.play()
@@ -73,8 +78,11 @@ def main():
             validMoves = gs.advancedGetValidMoves()
             if gs.isInCheck:              
                 checkSoundEffect.play()
+            elif pieceCaptured:
+                captureSoundEffect.play()
             else:
                 moveSoundEffect.play()
+            pieceCaptured = False
             moveMade = False
 
         chessUI.drawGameState(screen, gs, validMoves, sqSeleceted)

@@ -22,14 +22,15 @@ class GameState:
         #     ["wp", "wp", "wp", "wp", "wp", "wp", "wp", "wp"],
         #     ["wR", "wN", "wB", "wQ", "wK", "wB", "wN", "wR"]]
         self.board = [
-                    ["bR", "bN", "bB", "--", "--", "bB", "bN", "bR"],
-                    ["bp", "bp", "bp", "wp", "bp", "bp", "bp", "bp"],
+                    ["bR", "bN", "bB", "bQ", "bK", "bB", "bN", "bR"],
+                    ["bp", "bp", "bp", "bp", "bp", "bp", "bp", "bp"],
                     ["--", "--", "--", "--", "--", "--", "--", "--"],
+                    ["--", "--", "--", "--", "wp", "--", "--", "--"],
+                    ["--", "--", "--", "--", "wK", "--", "--", "--"],
                     ["--", "--", "--", "--", "--", "--", "--", "--"],
-                    ["bK", "--", "--", "--", "--", "--", "--", "--"],
-                    ["--", "--", "--", "--", "--", "--", "--", "--"],
-                    ["wp", "wp", "wp", "wp", "wp", "wp", "wp", "wp"],
-                    ["wR", "wN", "wB", "wQ", "wK", "wB", "wN", "wR"]]
+                    ["wp", "wp", "wp", "wp", "--", "wp", "wp", "wp"],
+                    ["wR", "wN", "wB", "wQ", "--", "wB", "wN", "wR"]]
+
         self.moveFunction = {
             'p' : self.getPawnMoves,
             'R' : self.getRookMoves,
@@ -52,6 +53,8 @@ class GameState:
         self.checks = [] 
         self.isInCheck = False
         self.pawnPromotion = False
+        self.canDoEnPassant = False
+        self.pawnForEnPassant = ()
 
     def promotePawn(self, r, c, piece):
         self.board[r][c] = piece
@@ -64,16 +67,24 @@ class GameState:
         How: if the piece belongs to the side to move, empties the start square, places the piece on the end square, logs the move, switches turn and updates the king location.
         """
         if move.pieceMoved[0] == self.whoToMove[self.whiteToMove]:
+            self.canDoEnPassant = False
+            self.pawnForEnPassant = ()
             self.board[move.startRow][move.startCol] = "--"
             self.board[move.endRow][move.endCol] = move.pieceMoved
             self.moveLog.append(move)
             self.whiteToMove = not self.whiteToMove
+            if move.enPassRow != -1:
+                self.board[move.enPassRow][move.enPassCol] = "--"
             if move.pieceMoved == "wK":
                 self.whiteKingLocation = (move.endRow, move.endCol)
             elif move.pieceMoved == "bK":
                 self.blackKingLocation = (move.endRow, move.endCol)
             if move.pieceMoved[1] == "p" and move.endRow in (0, 7):
                 self.pawnPromotion = True
+            if move.pieceMoved[1] == "p" and abs(move.startRow - move.endRow) > 1:
+                self.canDoEnPassant = True
+                self.pawnForEnPassant = (move.endRow, move.endCol)
+
     def undoMove(self):
         """
         Take back the last move played.
@@ -82,9 +93,22 @@ class GameState:
         """
         if len(self.moveLog) >= 1:
             move = self.moveLog.pop()
-            self.board[move.endRow][move.endCol] = move.pieceCaptured
+
+            # handling en passantwha
+            if move.enPassRow != -1:
+                self.board[move.enPassRow][move.enPassCol] = self.whoToMove[self.whiteToMove] + "p"
+            self.canDoEnPassant, self.pawnForEnPassant = False, ()
+            if self.moveLog:           # rebuild the en passant state from the previous move
+                prev = self.moveLog[-1]
+                if prev.pieceMoved[1] == "p" and abs(prev.startRow - prev.endRow) == 2:
+                    self.canDoEnPassant, self.pawnForEnPassant = True, (prev.endRow, prev.endCol)   
+            
+            
+            # for en passant, pieceCaptured is the pawn beside us (already put back above), so the landing square was empty
+            self.board[move.endRow][move.endCol] = "--" if move.enPassRow != -1 else move.pieceCaptured
             self.board[move.startRow][move.startCol] = move.pieceMoved
             self.whiteToMove = not self.whiteToMove
+
             if move.pieceMoved[1] == "p" and move.endRow in (0, 7):
                 self.pawnPromotion = False # the promoting pawn went back, so no promotion is pending
             if move.pieceMoved == "wK":
@@ -127,8 +151,10 @@ class GameState:
                                 break
                     # if a move executed is not in the validSquares then remove it
                     for i in range(len(moves)-1, -1, -1):
-                        if moves[i].pieceMoved[1] != "K" and (moves[i].endRow, moves[i].endCol) not in validSquares: # If it is king move, then the check is already avoided
-                            moves.remove(moves[i])
+                        # an en passant move that captures the checking pawn is kept, even though it lands on a different square
+                        if (moves[i].pieceMoved[1] != "K" and (moves[i].endRow, moves[i].endCol) not in validSquares): # If it is king move, then the check is already avoided
+                            if not (moves[i].enPassRow == checkRow and moves[i].enPassCol == checkCol):
+                                moves.remove(moves[i])
             else: # double check the king must move
                 self.getKingMoves(kingRow, kingCol, moves)
 
@@ -141,7 +167,37 @@ class GameState:
             else:
                 self.staleMate = True
         return moves
-        
+
+    def checkEnPassantPin(self, move):
+        """
+        Tell whether an en passant capture would leave the own king in check along its row.
+        Params: move - the Move to test.
+        How: en passant removes two pawns from one row at once, which normal pin detection can't see. If the king is on that row, walks from the king toward the pawns, skipping both, and returns True if the first piece found is an enemy rook or queen.
+        """
+        # check if the move is enPassant - else return False
+        if move.enPassRow == -1:
+            return False
+
+        if self.whiteToMove:
+            kingRow, kingCol = self.whiteKingLocation
+        else:
+            kingRow, kingCol = self.blackKingLocation
+
+        # only a king on the pawns' row can be exposed; column and diagonal pins are already caught by self.pins
+        if kingRow != move.startRow:
+            return False
+
+        enemyColor = self.whoToMove[not self.whiteToMove]
+        d = 1 if move.startCol > kingCol else -1    # direction from the king toward the pawns
+        c = kingCol + d
+        while 0 <= c < 8:
+            if c not in (move.startCol, move.enPassCol):   # pretend both pawns are already gone
+                piece = self.board[kingRow][c]
+                if piece != "--":
+                    return piece in (enemyColor + "R", enemyColor + "Q")
+            c += d
+        return False
+    
     def helpFindRBQChecks(self, directions, case, kR, kC, enemyColor, ownColor, maxDist=7):
         """
         Find checks and pins against the king from one kind of attacker.
@@ -327,6 +383,12 @@ class GameState:
             moves.append(Move((r,c), (r+d, c-1), self.board)) # capture left
         if (not piecePinned or pinDirection == (d, 1)) and c+1 < len(self.board) and self.board[r+d][c+1][0] == enemyColor:
             moves.append(Move((r,c), (r+d, c+1), self.board)) # capture right
+        if self.canDoEnPassant and not piecePinned:
+            er, ec = self.pawnForEnPassant # the pawn that just moved two squares
+            if er == r and abs(ec - c) == 1:
+                move = Move((r,c), (r+d, ec), self.board, er, ec)
+                if not self.checkEnPassantPin(move): # skip it if removing both pawns exposes the king along the row
+                    moves.append(move)
 
     def getKnightMoves(self, r, c, moves):
         """
@@ -437,7 +499,7 @@ class Move():
 
     # TODO 1) Should we not add pieceName in the moveID as well ?
     # TODO 2) BUG: when a pawn captures a new piece, undo doesn't get the pawn back
-    def __init__(self, start_sq, end_sq, board):
+    def __init__(self, start_sq, end_sq, board, enPassantRow=-1, enPassantCol=-1):
         """
         Create a move from one square to another.
         Params: start_sq, end_sq - (row, col) squares; board - current board.
@@ -448,8 +510,12 @@ class Move():
         self.endRow = end_sq[0]
         self.endCol = end_sq[1]
         self.pieceMoved = board[self.startRow][self.startCol]
-        self.pieceCaptured = board[self.endRow][self.endCol]
+        # square of the enemy pawn an en passant move captures.
+        self.enPassRow = enPassantRow
+        self.enPassCol = enPassantCol
+        self.pieceCaptured = board[self.enPassRow][self.enPassCol] if self.enPassCol != -1 else board[self.endRow][self.endCol]
         self.moveID = self.startRow * 1000 + self.startCol * 100 + self.endRow * 10 + self.endCol
+        
 
     def __eq__(self, other):
         """
